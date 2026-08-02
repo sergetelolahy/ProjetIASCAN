@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Analyse LinkedIn</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <h1>Analyse de l’offre</h1>
+      <p class="hint">Le résultat est un score de risque, pas un verdict binaire.</p>
+      <button id="analyze">Analyser la page</button>
+      <section id="results" class="hidden">
+        <h2>Résultats</h2>
+        <p id="summary"></p>
+        <div class="risk-bar-wrap">
+          <div id="risk-bar" class="risk-bar"></div>
+        </div>
+        <div class="metric"><span>Score règles</span><strong id="rules-score">0</strong></div>
+        <div class="metric"><span>Score ML</span><strong id="ml-score">0</strong></div>
+        <div class="metric"><span>Score combiné</span><strong id="combined-score">0</strong></div>
+        <div class="metric"><span>Langue</span><strong id="language">—</strong></div>
+        <ul id="signals"></ul>
+      </section>
+      <p id="error" class="error"></p>
+    </main>
+    <script src="rules.js"></script>
+    <script src="ml-predict.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
