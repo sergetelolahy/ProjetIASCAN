@@ -7,22 +7,70 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main class="popup">
-      <h1>Analyse de l’offre</h1>
-      <p class="hint">Le résultat est un score de risque, pas un verdict binaire.</p>
-      <button id="analyze">Analyser la page</button>
-      <section id="results" class="hidden">
-        <h2>Résultats</h2>
-        <p id="summary"></p>
-        <div class="risk-bar-wrap">
-          <div id="risk-bar" class="risk-bar"></div>
+    <main class="popup-shell">
+      <div class="cards-row">
+        <div class="panel-card">
+          <p class="panel-label">État initial</p>
+          <div class="panel-box">
+            <div class="panel-title-row">
+              <i class="ti ti-shield-search" aria-hidden="true"></i>
+              <span>Détecteur fake recruiting</span>
+            </div>
+            <button id="analyze" class="primary-btn">Analyser la page active</button>
+            <p class="helper-text">Ou coller un texte manuellement</p>
+          </div>
         </div>
-        <div class="metric"><span>Score règles</span><strong id="rules-score">0</strong></div>
-        <div class="metric"><span>Score ML</span><strong id="ml-score">0</strong></div>
-        <div class="metric"><span>Score combiné</span><strong id="combined-score">0</strong></div>
-        <div class="metric"><span>Langue</span><strong id="language">—</strong></div>
-        <ul id="signals"></ul>
-      </section>
+
+        <div class="panel-card">
+          <p class="panel-label">Chargement</p>
+          <div class="panel-box loading-box" id="loading-state">
+            <div class="panel-title-row">
+              <i class="ti ti-shield-search" aria-hidden="true"></i>
+              <span>Détecteur fake recruiting</span>
+            </div>
+            <div class="loading-content">
+              <i class="ti ti-loader-2" aria-hidden="true"></i>
+              <span>Analyse en cours</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <p class="panel-label">Résultats</p>
+          <div class="panel-box results-box hidden" id="results">
+            <div class="panel-title-row">
+              <i class="ti ti-shield-search" aria-hidden="true"></i>
+              <span>Détecteur fake recruiting</span>
+            </div>
+
+            <div class="score-row">
+              <div class="score-circle" id="score-circle">
+                <span id="combined-score">0</span>
+              </div>
+              <div>
+                <p class="risk-title" id="risk-title">Risque faible</p>
+                <p class="risk-subtitle">Score combiné</p>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <p class="metric-label">Règles</p>
+                <p class="metric-value" id="rules-score">0 signaux</p>
+              </div>
+              <div class="metric-card">
+                <p class="metric-label">IA (FR)</p>
+                <p class="metric-value" id="ml-score">0%</p>
+              </div>
+            </div>
+
+            <div class="signals-list" id="signals"></div>
+            <p class="summary-text" id="summary"></p>
+            <p class="language-text">Langue : <span id="language">—</span></p>
+          </div>
+        </div>
+      </div>
+
       <p id="error" class="error"></p>
     </main>
     <script src="rules.js"></script>

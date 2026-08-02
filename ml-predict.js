@@ -7,11 +7,29 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function detectLanguage(text) {
     if (typeof text !== 'string') return 'en';
-    const wordsFR = /\b(le|la|les|de|des|un|une|et|pour|vous|nous|votre|entreprise|poste|salaire|travail|offre)\b/gi;
-    const wordsEN = /\b(the|and|for|you|your|company|position|salary|we|are|job|offer)\b/gi;
-    const scoreFR = (text.match(wordsFR) || []).length;
-    const scoreEN = (text.match(wordsEN) || []).length;
-    return scoreFR >= scoreEN ? 'fr' : 'en';
+    const cleaned = text.toLowerCase();
+
+    const frenchWords = [
+      'poste', 'offre', 'emploi', 'entreprise', 'salaire', 'travail', 'vous', 'nous', 'votre', 'recrutement',
+      'candidature', 'missions', 'équipe', 'compétences', 'profil', 'contrat', 'développement', 'gestion', 'client',
+      'bonjour', 'bonjour', 'cordialement', 'référence', 'candidature', 'recruter'
+    ];
+    const englishWords = [
+      'job', 'position', 'company', 'salary', 'team', 'skills', 'candidate', 'application', 'hiring', 'recruitment',
+      'experience', 'opportunity', 'role', 'please', 'contact', 'work', 'remote', 'full time', 'interview', 'offer'
+    ];
+
+    const scoreFR = frenchWords.reduce((count, word) => count + (cleaned.includes(word) ? 1 : 0), 0);
+    const scoreEN = englishWords.reduce((count, word) => count + (cleaned.includes(word) ? 1 : 0), 0);
+
+    if (scoreEN > scoreFR) return 'en';
+    if (scoreFR > scoreEN) return 'fr';
+
+    const hasFrenchPunctuation = /[àâäéèêëïîôöùûüç]/.test(cleaned);
+    const hasEnglishStopWords = /\b(the|and|for|you|your|with|this|that|have|will|are|from|please|contact|company|position|salary)\b/.test(cleaned);
+
+    if (hasEnglishStopWords && !hasFrenchPunctuation) return 'en';
+    return 'fr';
   }
 
   function preprocess(text) {

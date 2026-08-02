@@ -8,6 +8,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const languageEl = document.getElementById('language');
   const signalsEl = document.getElementById('signals');
   const errorEl = document.getElementById('error');
+  const scoreCircle = document.getElementById('score-circle');
+  const riskTitle = document.getElementById('risk-title');
+
+  if (!button || !results || !summary || !rulesScoreEl || !mlScoreEl || !combinedScoreEl || !languageEl || !signalsEl || !errorEl) {
+    console.error('Structure de popup incomplette');
+    return;
+  }
 
   button.addEventListener('click', async () => {
     errorEl.textContent = '';
@@ -69,28 +76,35 @@ document.addEventListener('DOMContentLoaded', () => {
       const combinedScore = Math.round((rulesResult.score * 0.6) + (mlResult.score * 0.4));
       const riskLevel = combinedScore >= 70 ? 'élevé' : combinedScore >= 40 ? 'moyen' : 'faible';
       const signalCount = rulesResult.signals.length;
-      const riskBar = document.getElementById('risk-bar');
 
       summary.textContent = `Score de risque ${combinedScore}/100 (${riskLevel}) avec ${signalCount} signal${signalCount > 1 ? 's' : ''} détecté${signalCount > 1 ? 's' : ''}.`;
-      rulesScoreEl.textContent = `${rulesResult.score}/100`;
-      mlScoreEl.textContent = `${mlResult.score}/100`;
-      combinedScoreEl.textContent = `${combinedScore}/100`;
+      rulesScoreEl.textContent = `${rulesResult.score} signaux`;
+      mlScoreEl.textContent = `${mlResult.score}%`;
+      combinedScoreEl.textContent = `${combinedScore}`;
       languageEl.textContent = mlResult.langue || '—';
-      riskBar.style.width = `${Math.min(combinedScore, 100)}%`;
-      riskBar.className = 'risk-bar';
-      riskBar.classList.add(combinedScore >= 70 ? 'high' : combinedScore >= 40 ? 'medium' : 'low');
+
+      if (scoreCircle) {
+        scoreCircle.className = 'score-circle';
+        scoreCircle.classList.add(combinedScore >= 70 ? 'high' : combinedScore >= 40 ? 'medium' : 'low');
+      }
+
+      if (riskTitle) {
+        riskTitle.textContent = combinedScore >= 70 ? 'Risque élevé' : combinedScore >= 40 ? 'Risque moyen' : 'Risque faible';
+      }
 
       signalsEl.innerHTML = '';
       if (rulesResult.signals.length) {
         for (const signal of rulesResult.signals) {
-          const li = document.createElement('li');
-          li.textContent = signal;
-          signalsEl.appendChild(li);
+          const item = document.createElement('div');
+          item.className = 'signal-item';
+          item.textContent = signal;
+          signalsEl.appendChild(item);
         }
       } else {
-        const li = document.createElement('li');
-        li.textContent = 'Aucun signal heuristique fort n’a été détecté.';
-        signalsEl.appendChild(li);
+        const item = document.createElement('div');
+        item.className = 'signal-item';
+        item.textContent = 'Aucun signal heuristique fort n’a été détecté.';
+        signalsEl.appendChild(item);
       }
 
       results.classList.remove('hidden');
