@@ -6,6 +6,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const mlScoreEl = document.getElementById('ml-score');
   const combinedScoreEl = document.getElementById('combined-score');
   const languageEl = document.getElementById('language');
+  const mlLabelEl = document.getElementById('ml-label');
+  const scanProofEl = document.getElementById('scan-proof');
+  const scannedTextEl = document.getElementById('scanned-text');
   const signalsEl = document.getElementById('signals');
   const errorEl = document.getElementById('error');
   const scoreCircle = document.getElementById('score-circle');
@@ -42,18 +45,14 @@ document.addEventListener('DOMContentLoaded', () => {
             'article',
           ];
 
-          const blocks = [];
           for (const selector of selectors) {
-            document.querySelectorAll(selector).forEach((element) => {
-              const text = element.innerText?.trim();
-              if (text && text.length > 40) {
-                blocks.push(text);
-              }
-            });
-          }
-
-          if (blocks.length > 0) {
-            return blocks.join('\n\n');
+            const candidates = Array.from(document.querySelectorAll(selector))
+              .map((element) => element.innerText?.trim() || '')
+              .filter((text) => text.length > 80);
+            if (candidates.length) {
+              // Avoid mixing duplicated descriptions and LinkedIn interface text.
+              return candidates.sort((a, b) => b.length - a.length)[0];
+            }
           }
 
           const root = document.body || document.documentElement;
@@ -82,6 +81,14 @@ document.addEventListener('DOMContentLoaded', () => {
       mlScoreEl.textContent = `${mlResult.score}%`;
       combinedScoreEl.textContent = `${combinedScore}`;
       languageEl.textContent = mlResult.langue || '—';
+
+      if (mlLabelEl) mlLabelEl.textContent = `IA (${(mlResult.langue || '—').toUpperCase()})`;
+      if (scanProofEl) {
+        const details = mlResult.languageDetails;
+        const evidence = details ? `indices FR ${details.scoreFR} / EN ${details.scoreEN}` : 'indices indisponibles';
+        scanProofEl.textContent = `Preuve : ${text.length} caracteres extraits de la description (${evidence}).`;
+      }
+      if (scannedTextEl) scannedTextEl.textContent = text.slice(0, 4000);
 
       if (scoreCircle) {
         scoreCircle.className = 'score-circle';

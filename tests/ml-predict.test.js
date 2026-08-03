@@ -3,9 +3,16 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-const { detectLanguage, preprocess, calculerTFIDF, predictWithModel, predictML } = require('../ml-predict');
+const { detectLanguage, detectLanguageDetails, preprocess, calculerTFIDF, predictWithModel, predictML } = require('../ml-predict');
 
 const modelFR = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'models', 'model_fr.json'), 'utf8'));
+
+test('detects an English job description', () => {
+  const text = 'We are hiring a software engineer for a remote position. The company offers a competitive salary and a clear interview process.';
+  assert.strictEqual(detectLanguage(text), 'en');
+  const details = detectLanguageDetails(text);
+  assert.ok(details.scoreEN > details.scoreFR);
+});
 
 test('detecte le français sur un texte français', () => {
   assert.strictEqual(detectLanguage('Bonjour, nous recherchons un candidat pour un poste de développeur.'), 'fr');

@@ -5,7 +5,7 @@
   }
   root.mlPredict = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  function detectLanguage(text) {
+  function legacyDetectLanguage(text) {
     if (typeof text !== 'string') return 'en';
     const cleaned = text.toLowerCase();
 
@@ -30,6 +30,25 @@
 
     if (hasEnglishStopWords && !hasFrenchPunctuation) return 'en';
     return 'fr';
+  }
+
+  function detectLanguageDetails(text) {
+    const cleaned = typeof text === 'string' ? text.toLowerCase() : '';
+    const frenchWords = ['poste', 'emploi', 'entreprise', 'salaire', 'travail', 'vous', 'nous', 'votre', 'recrutement', 'candidature', 'missions', 'profil', 'contrat', 'gestion', 'client', 'bonjour', 'recruter', 'recherchons', 'entretien'];
+    const englishWords = ['job', 'position', 'company', 'salary', 'team', 'skills', 'candidate', 'application', 'hiring', 'recruitment', 'experience', 'opportunity', 'role', 'please', 'contact', 'work', 'remote', 'interview', 'offer'];
+    const count = (word) => (cleaned.match(new RegExp(`\\b${word}\\b`, 'giu')) || []).length;
+    const scoreFR = frenchWords.reduce((total, word) => total + count(word), 0);
+    const scoreEN = englishWords.reduce((total, word) => total + count(word), 0);
+    let language;
+    if (scoreEN > scoreFR) language = 'en';
+    else if (scoreFR > scoreEN) language = 'fr';
+    else language = /\b(the|and|for|you|your|with|this|that|have|will|are|from)\b/i.test(cleaned) ? 'en' : 'fr';
+    const delta = Math.abs(scoreEN - scoreFR);
+    return { language, scoreFR, scoreEN, confidence: delta >= 2 ? 'high' : delta === 1 ? 'medium' : 'low' };
+  }
+
+  function detectLanguage(text) {
+    return detectLanguageDetails(text).language;
   }
 
   function preprocess(text) {
@@ -140,14 +159,16 @@
     }
 
     await loadModels();
-    const lang = detectLanguage(text);
+    const languageDetails = detectLanguageDetails(text);
+    const lang = languageDetails.language;
     const model = lang === 'fr' ? modelFR : modelEN;
     const proba = predictWithModel(text, model);
-    return { langue: lang, score: Math.round(proba * 100) };
+    return { langue: lang, score: Math.round(proba * 100), languageDetails };
   }
 
   return {
     detectLanguage,
+    detectLanguageDetails,
     preprocess,
     tokenize,
     genererNgrammes,

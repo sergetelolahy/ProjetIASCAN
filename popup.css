@@ -169,5 +169,19 @@ body {
   margin-top: 12px;
   text-align: center;
 }
+.scan-proof, .scan-details {
+  font-size: 10px;
+  color: #6b7280;
+  margin: 6px 0 0;
+}
+.scan-details pre {
+  white-space: pre-wrap;
+  max-height: 130px;
+  overflow: auto;
+  background: #f8fafc;
+  padding: 7px;
+  border-radius: 6px;
+  margin: 5px 0 0;
+}
 .hidden { display: none !important; }
 @keyframes spin { to { transform: rotate(360deg); } }
