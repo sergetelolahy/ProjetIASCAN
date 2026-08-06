@@ -1,202 +1,386 @@
+/* ---------------------------------------------------------
+   Détecteur fake recruiting — design monochrome "radar"
+   Un seul ton (indigo) décliné en teintes/nuances.
+   L'intensité (remplissage, opacité) porte l'information,
+   pas la couleur — cohérent du spinner jusqu'au score final.
+--------------------------------------------------------- */
+
+:root {
+  --ink: #10162b;
+  --muted: #5b6584;
+  --primary: #2f49d1;
+  --primary-dark: #1b2e8c;
+  --primary-light: #7a8ce8;
+  --tint-100: #eef1fc;
+  --tint-200: #dce3f8;
+  --surface: #ffffff;
+  --canvas: #f5f7fd;
+  --line: #e1e6f5;
+
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
-  min-width: 360px;
-  background: #f4f6fb;
-  color: #162033;
+  font-family: var(--font-body);
+  width: 340px;
+  background: var(--canvas);
+  color: var(--ink);
 }
-.popup-shell {
-  padding: 16px;
+
+.popup {
+  padding: 18px;
 }
-.cards-row {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 1rem 0;
-}
-.panel-card {
-  width: 220px;
-}
-.panel-label {
-  font-size: 12px;
-  color: #6b7280;
-  text-align: center;
-  margin: 0 0 8px;
-}
-.panel-box {
-  background: #ffffff;
-  border: 0.5px solid #dfe3ea;
-  border-radius: 12px;
-  padding: 14px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-.panel-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1f2937;
-}
-.panel-title-row i {
-  font-size: 18px;
-  color: #3b82f6;
-}
-.primary-btn {
-  width: 100%;
-  font-size: 12px;
-  padding: 8px;
-  margin-bottom: 8px;
-  border: none;
-  border-radius: 8px;
-  background: #3b82f6;
-  color: white;
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.primary-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
-}
-.primary-btn.is-active {
-  background: #2563eb;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-}
-.mode-hint {
-  font-size: 10.5px;
-  color: #4b5563;
-  text-align: center;
-  margin: 0 0 6px;
-}
-.helper-text {
-  font-size: 11px;
-  color: #3b82f6;
-  text-align: center;
-  margin: 0;
-}
-.loading-box {
-  min-height: 140px;
-}
-.loading-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 20px 0;
-  color: #6b7280;
-}
-.loading-content i {
-  font-size: 22px;
-  animation: spin 1s linear infinite;
-}
-.score-row {
+
+/* ---------- Header ---------- */
+
+.brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 16px;
 }
-.score-circle {
-  width: 44px;
-  height: 44px;
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: #fff;
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 1px 0 0;
+}
+
+/* ---------- Shared view container ---------- */
+
+.view {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 16px;
+  box-shadow: 0 2px 10px rgba(16, 22, 43, 0.04);
+}
+
+/* ---------- État 1 : idle ---------- */
+
+.btn-primary {
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 11px;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.btn-primary:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(47, 73, 209, 0.25);
+}
+
+.btn-primary:focus-visible,
+.btn-ghost:focus-visible {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
+}
+
+.btn-primary.is-active {
+  background: var(--primary-dark);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  margin: 10px 0 4px;
+}
+
+.btn-ghost {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--primary);
+  text-align: center;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.btn-ghost:hover {
+  text-decoration: underline;
+}
+
+.manual-text {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint-100);
+  resize: vertical;
+}
+
+.manual-text:focus-visible {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 1px;
+}
+
+/* ---------- État 2 : scan (élément signature) ---------- */
+
+.view[data-view="scan"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 26px 16px 22px;
+}
+
+.radar {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 14px;
+}
+
+.radar-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--tint-100);
+  box-shadow: inset 0 0 0 1px var(--tint-200);
+}
+
+.radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--primary) 0deg, transparent 70deg, transparent 360deg);
+  opacity: 0.85;
+  animation: sweep 1.4s linear infinite;
+}
+
+.radar-core {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--tint-200), 0 0 10px rgba(47, 73, 209, 0.15);
+}
+
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.scan-label {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.scan-step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  margin: 0;
+  text-align: center;
+}
+
+/* ---------- État 3 : résultats ---------- */
+
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+/* Le dial réutilise le langage visuel du radar : même anneau,
+   mais figé, dont le remplissage (conic-gradient) code le score. */
+.score-dial {
+  --score: 0;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 15px;
-  font-weight: 600;
+  background: conic-gradient(
+    var(--primary) calc(var(--score) * 1%),
+    var(--tint-200) calc(var(--score) * 1%)
+  );
+  transition: background 0.5s ease;
 }
-.score-circle.high {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-.score-circle.medium {
-  background: #fef3c7;
-  color: #92400e;
-}
-.score-circle.low {
-  background: #dcfce7;
-  color: #166534;
-}
-.risk-title {
+
+.score-dial span {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
+  color: var(--ink);
+}
+
+.risk-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
   margin: 0;
 }
+
 .risk-subtitle {
   font-size: 11px;
-  color: #6b7280;
-  margin: 0;
+  color: var(--muted);
+  margin: 1px 0 0;
 }
+
 .metrics-grid {
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
+
 .metric-card {
   flex: 1;
-  background: #f8fafc;
+  background: var(--tint-100);
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 7px 9px;
 }
+
 .metric-label {
   font-size: 10px;
-  color: #6b7280;
+  color: var(--muted);
   margin: 0;
 }
+
 .metric-value {
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   font-weight: 600;
-  margin: 0;
+  margin: 2px 0 0;
+  color: var(--ink);
 }
+
 .signals-list {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  margin-bottom: 4px;
 }
+
 .signal-item {
   display: flex;
   align-items: center;
-  gap: 5px;
-  background: #fee2e2;
+  gap: 6px;
+  background: var(--tint-100);
+  border-left: 2px solid var(--primary);
   border-radius: 6px;
-  padding: 5px 7px;
+  padding: 6px 8px;
   font-size: 10.5px;
-  color: #b91c1c;
+  color: var(--ink);
 }
+
 .summary-text {
   font-size: 11px;
-  color: #4b5563;
-  margin: 8px 0 0;
+  color: var(--muted);
+  margin: 10px 0 0;
+  line-height: 1.4;
 }
+
 .language-text {
   font-size: 11px;
-  color: #6b7280;
-  margin: 6px 0 0;
+  color: var(--muted);
+  margin: 6px 0 12px;
 }
+
+.scan-proof {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.scan-details summary {
+  font-size: 10.5px;
+  color: var(--primary);
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.scan-details pre {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+  background: var(--tint-100);
+  padding: 8px;
+  border-radius: 6px;
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: var(--ink);
+}
+
+#reset {
+  margin-top: 12px;
+}
+
+/* ---------- Global ---------- */
+
 .error {
-  color: #b91c1c;
+  color: var(--primary-dark);
   font-weight: 600;
+  font-size: 11.5px;
   margin-top: 12px;
   text-align: center;
 }
-.scan-proof, .scan-details {
-  font-size: 10px;
-  color: #6b7280;
-  margin: 6px 0 0;
+
+.hidden,
+[hidden] {
+  display: none !important;
 }
-.scan-details pre {
-  white-space: pre-wrap;
-  max-height: 130px;
-  overflow: auto;
-  background: #f8fafc;
-  padding: 7px;
-  border-radius: 6px;
-  margin: 5px 0 0;
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep {
+    animation: none;
+    background: conic-gradient(from 0deg, var(--primary) 0deg, transparent 140deg, transparent 360deg);
+  }
 }
-.hidden { display: none !important; }
-@keyframes spin { to { transform: rotate(360deg); } }
