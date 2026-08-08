@@ -1,18 +1,11 @@
-// popup.js — orchestration de l'état de la popup
-// Suppose que rules.js expose `window.RulesEngine.analyze(text)` et
-// ml-predict.js expose `window.MLPredict.analyze(text)` (adaptez les noms
-// à votre implémentation réelle si différents : ce fichier ne fait que
-// l'orchestration UI, pas l'analyse elle-même).
-
-const popup = document.getElementById("popup");
-const views = document.querySelectorAll(".view");
-const errorEl = document.getElementById("error");
-
-const analyzeBtn = document.getElementById("analyze");
-const pasteBtn = document.getElementById("paste-manual");
-const manualText = document.getElementById("manual-text");
-const resetBtn = document.getElementById("reset");
-const scanStepEl = document.getElementById("scan-step");
+let popup;
+let views;
+let errorEl;
+let analyzeBtn;
+let pasteBtn;
+let manualText;
+let resetBtn;
+let scanStepEl;
 
 const SCAN_STEPS = [
   "Lecture du contenu de la page…",
@@ -21,8 +14,14 @@ const SCAN_STEPS = [
 ];
 
 let scanStepTimer = null;
+const MIN_SCAN_DURATION_MS = 1400;
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function setState(state) {
+  if (!popup || !views) return;
   popup.dataset.state = state;
   views.forEach((v) => {
     v.hidden = v.dataset.view !== state;
@@ -31,16 +30,19 @@ function setState(state) {
 }
 
 function showError(message) {
+  if (!errorEl) return;
   errorEl.textContent = message;
   errorEl.hidden = false;
 }
 
 function hideError() {
+  if (!errorEl) return;
   errorEl.hidden = true;
   errorEl.textContent = "";
 }
 
 function cycleScanSteps() {
+  if (!scanStepEl) return;
   let i = 0;
   scanStepEl.textContent = SCAN_STEPS[0];
   scanStepTimer = setInterval(() => {
@@ -50,74 +52,69 @@ function cycleScanSteps() {
 }
 
 function stopScanSteps() {
-  clearInterval(scanStepTimer);
+  if (scanStepTimer) {
+    clearInterval(scanStepTimer);
+    scanStepTimer = null;
+  }
 }
 
-// Bascule la zone de saisie manuelle
-pasteBtn.addEventListener("click", () => {
-  manualText.classList.toggle("hidden");
-  if (!manualText.classList.contains("hidden")) manualText.focus();
-});
-
-// Lance une analyse (page active OU texte collé)
-analyzeBtn.addEventListener("click", async () => {
-  const manualValue = manualText.value.trim();
-  setState("scan");
-  cycleScanSteps();
-
-  try {
-    const text = manualValue || (await getActivePageText());
-    const result = await runAnalysis(text);
-    stopScanSteps();
-    renderResults(result);
-    setState("results");
-  } catch (err) {
-    stopScanSteps();
-    setState("idle");
-    showError(err.message || "Une erreur est survenue pendant l'analyse.");
-  }
-});
-
-resetBtn.addEventListener("click", () => {
-  manualText.value = "";
-  manualText.classList.add("hidden");
-  setState("idle");
-});
-
-// Récupère le texte de la page active via le content script de l'extension.
-// Adaptez cette fonction à votre mécanisme réel de messagerie (chrome.tabs / chrome.runtime).
-async function getActivePageText() {
+async function getSelectedPageText() {
   if (typeof chrome === "undefined" || !chrome.tabs) {
-    throw new Error("Sélectionnez une offre ou collez un texte à analyser.");
+    throw new Error("Sélectionnez le texte de l'offre ou collez-le manuellement.");
   }
+
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const [{ result }] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    func: () => document.body.innerText,
+    func: () => {
+      const active = document.activeElement;
+      const canReadSelection =
+        active &&
+        (active.tagName === "TEXTAREA" ||
+          (active.tagName === "INPUT" && /^(text|search|url|email|tel)$/i.test(active.type || "text")));
+
+      if (
+        canReadSelection &&
+        typeof active.selectionStart === "number" &&
+        typeof active.selectionEnd === "number" &&
+        active.selectionEnd > active.selectionStart
+      ) {
+        return active.value.slice(active.selectionStart, active.selectionEnd);
+      }
+
+      return window.getSelection().toString();
+    },
   });
+
   if (!result || !result.trim()) {
-    throw new Error("Aucun contenu détecté sur cette page.");
+    throw new Error("Aucun texte sélectionné. Sélectionnez le passage de l'offre à analyser, puis relancez le scan.");
   }
+
   return result;
 }
 
-// Combine les signaux de rules.js et le score du modèle ml-predict.js.
-// Remplacez ces appels par votre implémentation existante si l'API diffère.
 async function runAnalysis(text) {
+  const rulesEngine = globalThis.RulesEngine || globalThis.rules;
+  const mlEngine = globalThis.MLPredict || globalThis.mlPredict;
   const rules =
-    typeof RulesEngine !== "undefined" ? RulesEngine.analyze(text) : { signals: [], score: 0 };
+    rulesEngine && typeof rulesEngine.predict === "function"
+      ? rulesEngine.predict(text)
+      : { signals: [], score: 0 };
   const ml =
-    typeof MLPredict !== "undefined" ? await MLPredict.analyze(text) : { probability: 0 };
+    mlEngine && typeof mlEngine.predictML === "function"
+      ? await mlEngine.predictML(text)
+      : { score: 0, langue: "—" };
 
-  const combined = Math.round(rules.score * 0.5 + ml.probability * 100 * 0.5);
+  const mlScore = Number.isFinite(ml.score) ? ml.score : Math.round((ml.probability || 0) * 100);
+  const combined = Math.round(rules.score * 0.5 + mlScore * 0.5);
 
   return {
     combinedScore: combined,
     ruleSignals: rules.signals || [],
-    mlProbability: Math.round((ml.probability || 0) * 100),
+    mlProbability: Math.round(mlScore),
     scannedText: text,
     summary: rules.summary || "",
-    language: rules.language || "—",
+    language: ml.langue || rules.language || "—",
   };
 }
 
@@ -129,7 +126,10 @@ function riskLabel(score) {
 
 function renderResults(data) {
   const dial = document.getElementById("score-dial");
-  dial.style.setProperty("--score", data.combinedScore);
+  if (dial) {
+    dial.style.setProperty("--score", data.combinedScore);
+  }
+
   document.getElementById("combined-score").textContent = data.combinedScore;
   document.getElementById("risk-title").textContent = riskLabel(data.combinedScore);
 
@@ -137,13 +137,15 @@ function renderResults(data) {
   document.getElementById("ml-score").textContent = `${data.mlProbability}%`;
 
   const signalsEl = document.getElementById("signals");
-  signalsEl.innerHTML = "";
-  data.ruleSignals.forEach((signal) => {
-    const item = document.createElement("div");
-    item.className = "signal-item";
-    item.textContent = signal;
-    signalsEl.appendChild(item);
-  });
+  if (signalsEl) {
+    signalsEl.innerHTML = "";
+    data.ruleSignals.forEach((signal) => {
+      const item = document.createElement("div");
+      item.className = "signal-item";
+      item.textContent = signal;
+      signalsEl.appendChild(item);
+    });
+  }
 
   document.getElementById("scanned-text").textContent = data.scannedText;
   document.getElementById("summary").textContent = data.summary;
@@ -153,4 +155,56 @@ function renderResults(data) {
   ).textContent = `Analysé le ${new Date().toLocaleString("fr-FR")}`;
 }
 
-setState("idle");
+function initPopup() {
+  popup = document.getElementById("popup");
+  views = document.querySelectorAll(".view");
+  errorEl = document.getElementById("error");
+  analyzeBtn = document.getElementById("analyze");
+  pasteBtn = document.getElementById("paste-manual");
+  manualText = document.getElementById("manual-text");
+  resetBtn = document.getElementById("reset");
+  scanStepEl = document.getElementById("scan-step");
+
+  if (!popup || !views.length || !analyzeBtn || !pasteBtn || !manualText || !resetBtn || !scanStepEl || !errorEl) {
+    console.error("Initialisation popup échouée", { popup, views, analyzeBtn, pasteBtn, manualText, resetBtn, scanStepEl, errorEl });
+    return;
+  }
+
+  pasteBtn.addEventListener("click", () => {
+    manualText.classList.toggle("hidden");
+    if (!manualText.classList.contains("hidden")) manualText.focus();
+  });
+
+  analyzeBtn.addEventListener("click", async () => {
+    const manualValue = manualText.value.trim();
+    setState("scan");
+    cycleScanSteps();
+    const scanStartedAt = Date.now();
+
+    try {
+      const text = manualValue || (await getSelectedPageText());
+      const result = await runAnalysis(text);
+      const elapsed = Date.now() - scanStartedAt;
+      if (elapsed < MIN_SCAN_DURATION_MS) {
+        await wait(MIN_SCAN_DURATION_MS - elapsed);
+      }
+      stopScanSteps();
+      renderResults(result);
+      setState("results");
+    } catch (err) {
+      stopScanSteps();
+      setState("idle");
+      showError(err?.message || "Une erreur est survenue pendant l'analyse.");
+    }
+  });
+
+  resetBtn.addEventListener("click", () => {
+    manualText.value = "";
+    manualText.classList.add("hidden");
+    setState("idle");
+  });
+
+  setState("idle");
+}
+
+window.addEventListener("DOMContentLoaded", initPopup);

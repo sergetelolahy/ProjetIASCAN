@@ -1,156 +1,80 @@
-// popup.js — orchestration de l'état de la popup
-// Suppose que rules.js expose `window.RulesEngine.analyze(text)` et
-// ml-predict.js expose `window.MLPredict.analyze(text)` (adaptez les noms
-// à votre implémentation réelle si différents : ce fichier ne fait que
-// l'orchestration UI, pas l'analyse elle-même).
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scan-eo</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup" id="popup" data-state="idle">
+    <header class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <p class="brand-title">Scan-eo</p>
+        <p class="brand-sub">Détecteur de fausses offres</p>
+      </div>
+    </header>
 
-const popup = document.getElementById("popup");
-const views = document.querySelectorAll(".view");
-const errorEl = document.getElementById("error");
+    <div class="view" data-view="idle">
+      <button class="btn-primary" id="analyze">Analyser la sélection</button>
+      <p class="hint">Sélectionnez le texte de l'offre sur la page</p>
+      <button class="btn-ghost" id="paste-manual">Coller manuellement</button>
+      <textarea
+        id="manual-text"
+        class="manual-text hidden"
+        rows="6"
+        placeholder="Collez le texte ici..."
+      ></textarea>
+      <p id="error" class="error" hidden></p>
+    </div>
 
-const analyzeBtn = document.getElementById("analyze");
-const pasteBtn = document.getElementById("paste-manual");
-const manualText = document.getElementById("manual-text");
-const resetBtn = document.getElementById("reset");
-const scanStepEl = document.getElementById("scan-step");
+    <div class="view" data-view="scan" hidden>
+      <div class="radar">
+        <div class="radar-ring"></div>
+        <div class="radar-sweep"></div>
+        <div class="radar-core"></div>
+      </div>
+      <p class="scan-label">Analyse en cours</p>
+      <p class="scan-step" id="scan-step"></p>
+    </div>
 
-const SCAN_STEPS = [
-  "Lecture du contenu de la page…",
-  "Recherche de signaux suspects…",
-  "Évaluation par le modèle IA…",
-];
+    <div class="view" data-view="results" hidden>
+      <div class="score-row">
+        <div class="score-dial" id="score-dial"><span id="combined-score">0</span></div>
+        <div>
+          <p class="risk-title" id="risk-title">Risque faible</p>
+          <p class="risk-subtitle">Résumé du scan</p>
+        </div>
+      </div>
 
-let scanStepTimer = null;
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <p class="metric-label">Signaux</p>
+          <p class="metric-value" id="rules-score">0 signaux</p>
+        </div>
+        <div class="metric-card">
+          <p class="metric-label">Modèle IA</p>
+          <p class="metric-value" id="ml-score">0%</p>
+        </div>
+      </div>
 
-function setState(state) {
-  popup.dataset.state = state;
-  views.forEach((v) => {
-    v.hidden = v.dataset.view !== state;
-  });
-  hideError();
-}
+      <div class="signals-list" id="signals"></div>
 
-function showError(message) {
-  errorEl.textContent = message;
-  errorEl.hidden = false;
-}
+      <details class="scan-details">
+        <summary>Texte analysé</summary>
+        <pre id="scanned-text"></pre>
+      </details>
 
-function hideError() {
-  errorEl.hidden = true;
-  errorEl.textContent = "";
-}
+      <p class="summary-text" id="summary"></p>
+      <p class="language-text" id="language">—</p>
+      <p class="scan-proof" id="scan-proof"></p>
+      <button class="btn-ghost" id="reset">Réinitialiser</button>
+    </div>
+  </div>
 
-function cycleScanSteps() {
-  let i = 0;
-  scanStepEl.textContent = SCAN_STEPS[0];
-  scanStepTimer = setInterval(() => {
-    i = (i + 1) % SCAN_STEPS.length;
-    scanStepEl.textContent = SCAN_STEPS[i];
-  }, 900);
-}
-
-function stopScanSteps() {
-  clearInterval(scanStepTimer);
-}
-
-// Bascule la zone de saisie manuelle
-pasteBtn.addEventListener("click", () => {
-  manualText.classList.toggle("hidden");
-  if (!manualText.classList.contains("hidden")) manualText.focus();
-});
-
-// Lance une analyse (page active OU texte collé)
-analyzeBtn.addEventListener("click", async () => {
-  const manualValue = manualText.value.trim();
-  setState("scan");
-  cycleScanSteps();
-
-  try {
-    const text = manualValue || (await getActivePageText());
-    const result = await runAnalysis(text);
-    stopScanSteps();
-    renderResults(result);
-    setState("results");
-  } catch (err) {
-    stopScanSteps();
-    setState("idle");
-    showError(err.message || "Une erreur est survenue pendant l'analyse.");
-  }
-});
-
-resetBtn.addEventListener("click", () => {
-  manualText.value = "";
-  manualText.classList.add("hidden");
-  setState("idle");
-});
-
-// Récupère le texte de la page active via le content script de l'extension.
-// Adaptez cette fonction à votre mécanisme réel de messagerie (chrome.tabs / chrome.runtime).
-async function getActivePageText() {
-  if (typeof chrome === "undefined" || !chrome.tabs) {
-    throw new Error("Sélectionnez une offre ou collez un texte à analyser.");
-  }
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const [{ result }] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: () => document.body.innerText,
-  });
-  if (!result || !result.trim()) {
-    throw new Error("Aucun contenu détecté sur cette page.");
-  }
-  return result;
-}
-
-// Combine les signaux de rules.js et le score du modèle ml-predict.js.
-// Remplacez ces appels par votre implémentation existante si l'API diffère.
-async function runAnalysis(text) {
-  const rules =
-    typeof RulesEngine !== "undefined" ? RulesEngine.analyze(text) : { signals: [], score: 0 };
-  const ml =
-    typeof MLPredict !== "undefined" ? await MLPredict.analyze(text) : { probability: 0 };
-
-  const combined = Math.round(rules.score * 0.5 + ml.probability * 100 * 0.5);
-
-  return {
-    combinedScore: combined,
-    ruleSignals: rules.signals || [],
-    mlProbability: Math.round((ml.probability || 0) * 100),
-    scannedText: text,
-    summary: rules.summary || "",
-    language: rules.language || "—",
-  };
-}
-
-function riskLabel(score) {
-  if (score >= 66) return "Risque élevé";
-  if (score >= 33) return "Risque moyen";
-  return "Risque faible";
-}
-
-function renderResults(data) {
-  const dial = document.getElementById("score-dial");
-  dial.style.setProperty("--score", data.combinedScore);
-  document.getElementById("combined-score").textContent = data.combinedScore;
-  document.getElementById("risk-title").textContent = riskLabel(data.combinedScore);
-
-  document.getElementById("rules-score").textContent = `${data.ruleSignals.length} signaux`;
-  document.getElementById("ml-score").textContent = `${data.mlProbability}%`;
-
-  const signalsEl = document.getElementById("signals");
-  signalsEl.innerHTML = "";
-  data.ruleSignals.forEach((signal) => {
-    const item = document.createElement("div");
-    item.className = "signal-item";
-    item.textContent = signal;
-    signalsEl.appendChild(item);
-  });
-
-  document.getElementById("scanned-text").textContent = data.scannedText;
-  document.getElementById("summary").textContent = data.summary;
-  document.getElementById("language").textContent = data.language;
-  document.getElementById(
-    "scan-proof"
-  ).textContent = `Analysé le ${new Date().toLocaleString("fr-FR")}`;
-}
-
-setState("idle");
+  <script src="rules.js" defer></script>
+  <script src="ml-predict.js" defer></script>
+  <script src="popup.js" defer></script>
+</body>
+</html>
