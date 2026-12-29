@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: scan-eo-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
