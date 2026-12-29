@@ -10,7 +10,7 @@ import mlflow
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = Path(os.getenv("SCANEO_MODEL_PATH", ROOT / "backend" / "artifacts" / "model.joblib"))
@@ -20,6 +20,11 @@ _model_lock = Lock()
 PREDICTIONS = Counter("scaneo_predictions_total", "Total prediction requests", ["status"])
 
 app = FastAPI(title="SCAN-EO API", version="1.0.0")
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(ROOT / "backend" / "static" / "index.html")
 
 
 class PredictionRequest(BaseModel):
